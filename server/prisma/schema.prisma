@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id           String   @id @default(uuid())
+  name         String
+  slug         String?  @unique
+  contactEmail String
+  currency     String   @default("KES")
+  logo         String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  users    User[]
+  events   Event[]
+  payments Payment[]
+}
+
+model User {
+  id           String   @id @default(uuid())
+  tenantId     String
+  email        String
+  passwordHash String
+  firstName    String
+  lastName     String
+  phone        String?
+  role         String   @default("ORGANIZER")
+  permissions  Json?    @default("[]") // e.g., ["CREATE_EVENTS", "VIEW_ANALYTICS"]
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  lastLoginAt  DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  events Event[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+}
+
+model Event {
+  id           String   @id @default(uuid())
+  tenantId     String
+  organizerId  String
+  slug         String?  @unique
+  title        String
+  description  String?
+  category     String
+  date         DateTime
+  endDate      DateTime?
+  time         String
+  endTime      String?
+  location     String
+  venue        String?
+  city         String
+  country      String   @default("Kenya")
+  imageUrl     String?
+  ticketPrice  Int
+  totalTickets Int
+  ticketTypes  Json?
+  soldTickets  Int      @default(0)
+  status       String   @default("DRAFT")
+  isPublished  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  organizer User     @relation(fields: [organizerId], references: [id])
+  tickets   Ticket[]
+
+  payments Payment[]
+
+  @@index([tenantId])
+  @@index([status])
+  @@index([date])
+}
+
+model Ticket {
+  id         String   @id @default(uuid())
+  tenantId   String
+  eventId    String
+  paymentId  String
+  unitPrice  Int?
+  totalPrice Int?
+  quantity   Int
+  buyerName  String
+  buyerEmail String
+  buyerPhone String
+  ticketCode String   @unique
+  qrCodeData String?
+  status     String   @default("ACTIVE")
+  createdAt  DateTime @default(now())
+
+  event   Event   @relation(fields: [eventId], references: [id])
+  payment Payment @relation(fields: [paymentId], references: [id])
+
+  @@index([tenantId])
+  @@index([eventId])
+  @@index([ticketCode])
+}
+
+model Payment {
+  id             String   @id @default(uuid())
+  tenantId       String
+  eventId        String?
+  transactionRef String   @unique
+  providerRef    String?
+  provider       String
+  amount         Int
+  fee            Int      @default(0)
+  netAmount      Int
+  currency       String   @default("KES")
+  status         String   @default("PENDING")
+  phoneNumber    String?
+  bankName       String?
+  metadata       Json?
+  paidAt         DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  event   Event?   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tickets Ticket[]
+
+  @@index([tenantId])
+  @@index([status])
+  @@index([createdAt])
+}
